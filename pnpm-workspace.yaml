@@ -19,7 +19,8 @@ packageExtensions:
       typescript: 5.9.3
 
 # Transitive security fixes. These pin patched versions of packages reached only through
-# tooling (eslint, @next/eslint-plugin-next, shadcn) and next's own pinned postcss/sharp.
+# tooling (eslint, @next/eslint-plugin-next, shadcn, vitest's browser runner, Storybook, Babel)
+# and next's own pinned postcss/sharp (and sharp's semver).
 # Drop an entry once its parent ships a patched range. Recorded in ADR-0001.
 overrides:
   flatted: '^3.4.4'
@@ -30,6 +31,10 @@ overrides:
   sharp@<0.35.5: '^0.35.5'
   qs@>=6.7.0 <6.16.1: '^6.16.1'
   systeminformation@<5.33.16: '^5.33.16'
+  ws@>=8 <8.23.0: '^8.23.0'
+  semver@>=7 <7.8.6: '^7.8.6'
+  semver@>=6 <6.3.2: '^6.3.2'
+  '@hono/node-server@>=2 <2.1.6': '^2.1.6'
 
 # No patched release of braces exists (latest 3.0.3 is affected). It is reached only through
 # dev-time glob tooling (eslint-plugin-next's fast-glob, the shadcn CLI), never shipped to users.
