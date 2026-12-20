@@ -1,7 +1,8 @@
 # Database Execution Roadmap
 
-**Status:** Proposed, revision 2, 2026-10-30. A planning document only. It authorizes no implementation, migration, hosted change, commit, push or deployment.
+**Status:** Proposed, revision 3, 2026-12-20. A planning document only. It authorizes no implementation, migration, hosted change, commit, push or deployment.
 **Date:** 2026-10-30
+**Revision 3 (2026-12-20):** the owner moved S5 (Document content and server save) ahead of S3 (Archive and Trash). S5 ships in a new train, T1b, between T1 and T2. The trashed read-only rule for Document content and its V-15 lock protocol move to S3. Section 11 item 6 records the matching handoff change.
 **Requested by:** Repository owner
 **Owns:**
 
@@ -59,7 +60,7 @@ Slice IDs follow the handoff's numbering where its Section I draft exists, so it
 | S2  | Resource metadata contract                | names, descriptions, tags and icons have the same limits everywhere                                           | no limits                                                                          | product, train T1                                                       | [spec](../specs/2026-10-30-db-s2-resource-metadata-contract-design.md)    |
 | S3  | Archive, Trash and activity capture       | archive, move to Trash, restore and permanently delete Spaces, Documents and Dashboards; actions are recorded | hard delete policies; no app delete                                                | product, train T2                                                       | [spec](../specs/2026-10-30-db-s3-archive-trash-activity-design.md)        |
 | S4  | Space participation                       | add to or remove from a Space, create inside a Space, reorder                                                 | reads only                                                                         | product, train T2                                                       | [spec](../specs/2026-10-30-db-s4-space-participation-design.md)           |
-| S5  | Document content and history capture      | write in a Document with autosave, conflicts and history from the first write                                 | read-only page with a "not available" note                                         | product, train T3                                                       | [spec](../specs/2026-10-30-db-s5-document-content-history-design.md)      |
+| S5  | Document content and history capture      | write in a Document with autosave, conflicts and history from the first write                                 | read-only page with a "not available" note                                         | product, train T1b                                                      | [spec](../specs/2026-10-30-db-s5-document-content-history-design.md)      |
 | S6a | Account verification and Auth parity      | none new (proves profile, preferences, avatar storage, account deletion; local Auth matches hosted semantics) | working, untested in SQL                                                           | product hardening, no migration                                         | [spec](../specs/2026-10-30-db-s6a-account-auth-parity-design.md)          |
 | S6b | Recoverable avatar cleanup                | replacing an avatar or deleting the account never leaves an unrecorded public image                           | best-effort cleanup; a folder sweep that can delete a concurrently uploaded avatar | product hardening, train T3                                             | [spec](../specs/2026-10-30-db-s6b-avatar-cleanup-design.md)               |
 | S7  | History and restore experience            | see earlier states and activity; restore an earlier state; name a version                                     | data captured by S1, S3, S5                                                        | product, train T4                                                       | [spec](../specs/2026-10-30-db-s7-history-experience-design.md)            |
@@ -89,46 +90,48 @@ I edges (development and local verification; no hosted action)
   F6a ─► F6b ─► F6c             (serial among themselves; parallel to everything else)
   S1 ─► F6c                    (seeded Dashboards need the trigger)
   S1 ─► S3   (composition lock protocol and read-only rule; amended test file)
+  S5 ─► S3   (Document content read-only rule and lock protocol)
   S2 ─► S3, S4, S9             (bounded record schemas; position check)
   S3 ─► S4   (trashed-endpoint refusal, attach/detach events)
   S3 ─► S9   (rename events, trashed refusal)
   S3 ─► S11  (lifecycle filter is where paging lives)
-  S1, S3 ─► S5                 (shared +1 function; content lock protocol)
+  S1 ─► S5                     (shared +1 function)
   S6a ─► S6b                   (account SQL tests and the delete_own_account baseline)
   S1, S3, S5 ─► S7
   independent of the S1–S5 product chain: F3, S10, S6a (S6a still needs F1, F5 for IC)
 
 M edges (merge order to main; section 4)
-  F1 ═► S1(m) ═► S2(m) ═► S3(m) ═► S4(m) ═► S5(m) ═► S6b(m-expand) ═► S7(m)
+  F1 ═► S1(m) ═► S2(m) ═► S5(m) ═► S3(m) ═► S4(m) ═► S6b(m-expand) ═► S7(m)
   S6b(a) ═► S6b(m-contract)      (contract merges only after the app switch is on main and deployed)
 
 R edges (hosted, release trains; section 5)
   G0 ┄► T1 {S1(m), S2(m)} ┄► S1(a), S2(a)
-  T1 ┄► T2 {S3(m), S4(m)} ┄► S3(a), S4(a), then S9, S11
-  T2 ┄► T3 {S5(m), S6b(m-expand)} ┄► S5(a); S6b(a) also needs G-runner
+  T1 ┄► T1b {S5(m)} ┄► S5(a)
+  T1b ┄► T2 {S3(m), S4(m)} ┄► S3(a), S4(a), then S9, S11
+  T2 ┄► T3 {S6b(m-expand)} ┄► S6b(a), which also needs G-runner
   T3 + S6b(a) deployed ┄► T3c {S6b(m-contract)} ┄► S6b RC
-  T3 ┄► T4 {S7(m)} ┄► S7(a)
+  T2 ┄► T4 {S7(m)} ┄► S7(a)
 
 G edges (owner)
   G0 (incl. Preview isolation PI-1..PI-4) ┄► T1 and every push in PI-3
-  G-quota-T1/T2/T3 (risk acceptance, section 10) ┄► RC of S1, S3, S5
+  G-quota-T1/T1b/T2/T3 (risk acceptance, section 10) ┄► RC of S1, S5, S3, S6b
   G-S7m (restore scope, privilege boundary, named-version limits) ┄► S7(m)
   G-lexical, G-editor-location ┄► S5 editor layer
   G-runner (cleanup runner approval) ┄► S6b(a)
 ```
 
-**Critical path to IC** (I edges only): F1 → F5 → S1 ∥ S2 → S3 → S5 → S7. No hosted action lies on it.
-**Critical path to production** (R and G edges): G0 → T1 → T2 → T3 → T4. T3c (S6b's contract) branches from T3 once S6b(a) is deployed, and is independent of T4.
+**Critical path to IC** (I edges only): F1 → F5 → S1 → S5 → S3 → S7, with S2 developed alongside S1 and S5 and needed before S3. No hosted action lies on it.
+**Critical path to production** (R and G edges): G0 → T1 → T1b → T2 → T4. T3 (S6b's expand) follows T2, and T3c (S6b's contract) branches from T3 once S6b(a) is deployed. Neither is on the path to T4.
 **Parallel:** F2, F3, S10 at any time. The F6a → F6b chain alongside other work. S6a after F5, alongside the product chain. S1 ∥ S2. S9 alongside S4 once S3 is in its branch.
 
 ## 4. Parallel schema development and integration
 
 Branches with migrations may be developed in parallel. Integration is controlled, not single-file.
 
-1. **Merge order.** Migrations merge in AH §5 M-2 and M-3 order:
+1. **Merge order.** Migrations merge in AH §5 M-2 order, then in M-3 order with Documents moved ahead of lifecycle (owner decision 2026-12-20; section 11 item 6):
    - `composition_integrity`, `dashboard_revisions`, `composition_initialization`, `resource_metadata_bounds` (with its separate `…_validate`, see S2);
-   - then `resource_lifecycle_columns`, `resource_lifecycle_rules`, `activity_events`, `activity_capture`, `create_record_in_space`;
    - then `document_contents`, `document_revisions`, `document_content_initialization`;
+   - then `resource_lifecycle_columns`, `resource_lifecycle_rules`, `activity_events`, `activity_capture`, `create_record_in_space`. `resource_lifecycle_rules` adds the read-only rule and lock trigger to `document_contents` as a forward migration;
    - then `storage_cleanup_queue`.
 
    S6b's migration touches no object another slice owns, so its position is a timestamp position only (section 10, item 6). An S11 index migration, if needed, merges after the train it waits for (S11 spec).
@@ -142,6 +145,7 @@ Branches with migrations may be developed in parallel. Integration is controlled
 | `dashboard_compositions`, its triggers                              | S1                                                                    | S3 (trashed read-only trigger; lifecycle lock protocol)                                      | S3 stacks on S1                                                            |
 | `dashboard_revisions`, capture functions, `private` policy function | S1                                                                    | S5 (extracts shared `+1` function), S7 (restore source, labels)                              | S5, S7 stack on S1                                                         |
 | `spaces`, `documents`, `dashboards`                                 | S3 (lifecycle columns, rules, DELETE policies)                        | S1 (Dashboard init and metadata pre-image triggers), S2 (CHECKs), S5 (Document init trigger) | additions commute; S3 must not change the `*_set_updated_at` `when` clause |
+| `document_contents`, its triggers                                   | S5                                                                    | S3 (trashed read-only trigger; lifecycle lock protocol)                                      | S3 stacks on S5                                                            |
 | `space_documents`, `space_dashboards`                               | S4                                                                    | S2 (`position` CHECK), S3 (insert policy refuses trashed endpoints; activity triggers)       | S4 stacks on S2 and S3                                                     |
 | `public.delete_own_account`, `profiles.avatar_url` writes           | S6b                                                                   | none                                                                                         | S6b stacks on S6a                                                          |
 | `supabase/tests/dashboard-compositions.sql`                         | S1                                                                    | S3 adds cases                                                                                | S3 after S1                                                                |
@@ -149,6 +153,7 @@ Branches with migrations may be developed in parallel. Integration is controlled
 | `server-data/src/owned-row/owned-row.ts`                            | S3 (`archived_at`, `deleted_at` in `COLUMNS`, `OwnedRow`, `toFields`) | none                                                                                         | —                                                                          |
 | `server-data/src/records/records.ts`                                | S3                                                                    | S9 adds a separate `records/record-metadata.ts`                                              | no shared edits                                                            |
 | `server-data/src/dashboards/dashboard-compositions/`                | S1                                                                    | S3 (trashed refusal mapping)                                                                 | S3 after S1                                                                |
+| `server-data/src/documents/document-contents/`                      | S5                                                                    | S3 (trashed refusal mapping)                                                                 | S3 after S5                                                                |
 | `domain-records` `base-record.ts`                                   | S2 (limits)                                                           | S3 (`archivedAt`, `deletedAt`, lifecycle state), S9 (patch schema)                           | S3 and S9 rebase on S2                                                     |
 | `frontend-collection` `CollectionItemAction`, `ItemActionsMenu`     | S3                                                                    | S9 (wires `rename`), S4 (`remove-from-space`)                                                | S9 and S4 rebase on S3                                                     |
 | `server-account` avatar flow (`save-avatar.ts`, `removeOldAvatars`) | S6b                                                                   | none                                                                                         | —                                                                          |
@@ -174,13 +179,14 @@ Each slice is **one branch, one spec and one IC claim**, and lands in at most tw
 
 No slice is split by technical layer for any other reason. Between (m) and (a), the slice is "IC on branch, merged (m), RC open".
 
-| Train                       | Contains                                                              | Gate before apply                                                                                                               | After apply                   |
-| --------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| **T1** (database release 1) | migration 13 (on hosted for the first time) plus S1 and S2 migrations | G0 (including PI-1 to PI-4); V-13 aggregates; V-8 passed for S1's history volume; AH §10 and roadmap Section G checklist        | S1(a), S2(a)                  |
-| **T2**                      | S3 and S4 migrations                                                  | T1 RC; V-8 passed with S3's event volume; V-15 passed (section 10); checklist                                                   | S3(a), S4(a); then S9 and S11 |
-| **T3**                      | S5 and S6b migrations                                                 | T2 RC; V-8 passed with S5's Document history volume; V-6, V-7 within budget; V-15 passed for Documents; checklist; S5 approvals | S5(a); S6b(a) after G-runner  |
-| **T3c**                     | S6b(m-contract) only                                                  | T3 post-migration verified; S6b(a) deployed                                                                                     | S6b RC checks                 |
-| **T4**                      | S7 migrations                                                         | T3 RC; G-S7m decided before S7(m) merged                                                                                        | S7(a)                         |
+| Train                       | Contains                                                              | Gate before apply                                                                                                        | After apply                   |
+| --------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| **T1** (database release 1) | migration 13 (on hosted for the first time) plus S1 and S2 migrations | G0 (including PI-1 to PI-4); V-13 aggregates; V-8 passed for S1's history volume; AH §10 and roadmap Section G checklist | S1(a), S2(a)                  |
+| **T1b**                     | S5 migrations                                                         | T1 RC; V-8 passed with S5's Document history volume; V-6, V-7 within budget; checklist; S5 approvals                     | S5(a)                         |
+| **T2**                      | S3 and S4 migrations                                                  | T1b RC; V-8 passed with S3's event volume; V-15 passed for Dashboards and Documents (section 10); checklist              | S3(a), S4(a); then S9 and S11 |
+| **T3**                      | S6b(m-expand) migration                                               | T2 RC; checklist                                                                                                         | S6b(a) after G-runner         |
+| **T3c**                     | S6b(m-contract) only                                                  | T3 post-migration verified; S6b(a) deployed                                                                              | S6b RC checks                 |
+| **T4**                      | S7 migrations                                                         | T2 RC; G-S7m decided before S7(m) merged                                                                                 | S7(a)                         |
 
 **A failing V-8 stops its train.** If account deletion of the slice's heavy-account fixture misses the S1 spec's budget, the train does not apply. A chunked or deferred deletion design is required, an owner decision, before the affected slice can reach IC.
 
@@ -279,9 +285,18 @@ For every slice:
 
 The detailed Wave 1 authorization boundary is section 5 of the owner decision package. In parallel, the owner performs G0, including Preview isolation. T1 is applied after S1(m), S2(m) and F4 merge, G0 is done and V-8 passes for S1. Then S1(a) and S2(a) merge and deploy.
 
+**Wave 1b** (T1b; the owner put Document server save ahead of Archive and Trash on 2026-12-20):
+
+1. S5's persistence layer develops as soon as S1 is in its branch.
+2. S5's editor layer develops after G-lexical and G-editor-location.
+3. S5(m) merges, then T1b is applied and post-migration verified.
+4. S5(a) merges and deploys.
+
+The S5 branch is developed locally and pushed only once PI-3 holds.
+
 **Wave 2** (T2), in this order:
 
-1. S3 developed locally, stacked on S1 and S2.
+1. S3 developed locally, stacked on S1, S2 and S5.
 2. S4 developed locally, stacked on S3.
 3. S3(m) merges.
 4. S4 rebased on `main`, types regenerated, full database suite rerun.
@@ -296,13 +311,10 @@ The S3, S4 and S9 branches are developed locally and pushed only once PI-3 holds
 
 **Wave 3** (T3):
 
-1. S5's persistence layer develops as soon as S1 and S3 are in its branch.
-2. S5's editor layer develops after G-lexical and G-editor-location.
-3. S6b develops after S6a merges.
-4. S5(m) merges, then S6b(m-expand), then T3 is applied.
-5. S5(a) merges.
-6. S6b(a) merges after G-runner and deploys.
-7. S6b(m-contract) merges, and T3c (the contract only) is applied right after. Then S6b's RC checks run.
+1. S6b develops after S6a merges.
+2. S6b(m-expand) merges, then T3 is applied.
+3. S6b(a) merges after G-runner and deploys.
+4. S6b(m-contract) merges, and T3c (the contract only) is applied right after. Then S6b's RC checks run.
 
 **Wave 4** (T4): S7 develops when G-S7m is decided. S7(m) merges, then T4 is applied, then S7(a) merges.
 
@@ -367,16 +379,16 @@ Departures from Section I, which this plan governs (AH §1):
 
 Evidence and recommendations for each gate are in the [owner decision package](2026-10-30-database-owner-decision-package.md).
 
-| Gate                               | Item                                                                                                                                                                                                                                                                                                                                                                                                  | Blocks                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| G-lexical                          | **Direction accepted** (`PRODUCT.md`, `docs/glossary.md`); owner conditional approval 2026-10-30. The outstanding gate is the exact version (verified against the npm registry when S5's editor layer begins), compatibility verification (V-5) and the actual editor implementation. Nothing is installed before then.                                                                               | S5 editor layer and S5 IC; not S5's migrations or persistence |
-| G-editor-location                  | **Decided in principle by workspace conventions:** the Document contract in `domain-documents`, the editor runtime in `frontend-editor` (created once the editor and body are approved; S5's editor layer is that approval). Re-opened only if implementation finds a genuine conflict.                                                                                                               | S5 editor layer                                               |
-| G-runner                           | **Operator-run script model approved 2026-10-30** (decision package 3.3). Building and executing the runner remain unauthorized until S6b starts. Hosted execution needs separate approval.                                                                                                                                                                                                           | S6b IC and S6b(a); building the runner                        |
-| G-S7m                              | Restore scope (content only, or full state), the privilege boundary (S7 section B), and named-version limits.                                                                                                                                                                                                                                                                                         | S7(m)                                                         |
-| G-S7a                              | Where history and activity appear in the UI.                                                                                                                                                                                                                                                                                                                                                          | S7(a) only                                                    |
-| G-seeder                           | Placement decided at the start of F6c (the `packages/dev` package, or a root script if it can import the scenarios without a build step). Deferred.                                                                                                                                                                                                                                                   | F6c only                                                      |
-| G-pg                               | **Approved 2026-10-30:** `pg` as a development dependency scoped to `@synapcity/server-data`, for two-session tests; exact version verified against the registry at implementation. Not installed by planning.                                                                                                                                                                                        | F5                                                            |
-| G-quota-T1, G-quota-T2, G-quota-T3 | Explicit risk acceptance of unbounded per-account and aggregate growth, with the F4 monitoring queries and review thresholds in place. Covers resources and Dashboard revisions (T1), activity events with no retention policy (T2), and Document content and history **and the S6b cleanup queue** (T3). Review thresholds are monitoring triggers, not database constraints (decision package 3.2). | RC of S1, S3, S5 and S6b respectively                         |
+| Gate                                            | Item                                                                                                                                                                                                                                                                                                                                                                                                 | Blocks                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| G-lexical                                       | **Direction accepted** (`PRODUCT.md`, `docs/glossary.md`); owner conditional approval 2026-10-30. The outstanding gate is the exact version (verified against the npm registry when S5's editor layer begins), compatibility verification (V-5) and the actual editor implementation. Nothing is installed before then.                                                                              | S5 editor layer and S5 IC; not S5's migrations or persistence |
+| G-editor-location                               | **Decided in principle by workspace conventions:** the Document contract in `domain-documents`, the editor runtime in `frontend-editor` (created once the editor and body are approved; S5's editor layer is that approval). Re-opened only if implementation finds a genuine conflict.                                                                                                              | S5 editor layer                                               |
+| G-runner                                        | **Operator-run script model approved 2026-10-30** (decision package 3.3). Building and executing the runner remain unauthorized until S6b starts. Hosted execution needs separate approval.                                                                                                                                                                                                          | S6b IC and S6b(a); building the runner                        |
+| G-S7m                                           | Restore scope (content only, or full state), the privilege boundary (S7 section B), and named-version limits.                                                                                                                                                                                                                                                                                        | S7(m)                                                         |
+| G-S7a                                           | Where history and activity appear in the UI.                                                                                                                                                                                                                                                                                                                                                         | S7(a) only                                                    |
+| G-seeder                                        | Placement decided at the start of F6c (the `packages/dev` package, or a root script if it can import the scenarios without a build step). Deferred.                                                                                                                                                                                                                                                  | F6c only                                                      |
+| G-pg                                            | **Approved 2026-10-30:** `pg` as a development dependency scoped to `@synapcity/server-data`, for two-session tests; exact version verified against the registry at implementation. Not installed by planning.                                                                                                                                                                                       | F5                                                            |
+| G-quota-T1, G-quota-T1b, G-quota-T2, G-quota-T3 | Explicit risk acceptance of unbounded per-account and aggregate growth, with the F4 monitoring queries and review thresholds in place. Covers resources and Dashboard revisions (T1), Document content and history (T1b), activity events with no retention policy (T2), and the S6b cleanup queue (T3). Review thresholds are monitoring triggers, not database constraints (decision package 3.2). | RC of S1, S5, S3 and S6b respectively                         |
 
 **Owner decisions recorded 2026-10-30** (evidence in the [owner decision package](2026-10-30-database-owner-decision-package.md)):
 
@@ -385,7 +397,7 @@ Evidence and recommendations for each gate are in the [owner decision package](2
 - **Quota enforcement.** Hard limits are database-enforced in `begin_avatar_upload` only: 5 pending uploads and 20 open intents per owner. `commit_avatar`, `clear_avatar`, account deletion and necessary cleanup are never rejected because a quota is reached. Review thresholds (queue over 10,000 rows, any table over 1 GiB, a `held` row older than 24 hours, oldest due intent older than 7 days) are monitoring triggers for owner review, not constraints.
 - **Runner cadence.** Operator-run before each applicable train and at least weekly. The 7-day age trigger is an alert or operational gate that blocks the next train. It does not run cleanup. Nothing runs the runner automatically unless a mechanism is specified and approved separately.
 
-**Deferred, with latest safe decision points:** G-S7m before the S7 migration is written; G-S7a before S7(a); seeder placement at the start of F6c; D2, V-13, V-14 and D14 before T1; G-quota-T1, T2 and T3 at the RC of the slices they cover.
+**Deferred, with latest safe decision points:** G-S7m before the S7 migration is written; G-S7a before S7(a); seeder placement at the start of F6c; D2, V-13, V-14 and D14 before T1; G-quota-T1, T1b, T2 and T3 at the RC of the slices they cover.
 
 **Other owner choices** (the spec is written with the recommendation; overrulable, not blocking):
 
@@ -395,19 +407,19 @@ Evidence and recommendations for each gate are in the [owner decision package](2
 
 **Verification items and their pass conditions** (they block the named step; see section 1):
 
-| Item                                            | Where      | Blocks                                              | Pass condition                                                                                                                                   |
-| ----------------------------------------------- | ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| V-1, V-2, V-3, V-10, V-11                       | S1         | S1 IC                                               | as in AH §8 and the S1 spec                                                                                                                      |
-| V-4                                             | S1, S2, S5 | each slice's IC                                     | rejection of NUL and unpaired surrogates at every text boundary                                                                                  |
-| V-5                                             | S5         | S5 IC                                               | Lexical round trip lossless                                                                                                                      |
-| V-6                                             | S5         | S5 IC, T3                                           | the S5 spec's save-latency and write-amplification budget                                                                                        |
-| V-7                                             | S1, S5     | S1 and S5 IC                                        | the S1 and S5 specs' prune-latency budget                                                                                                        |
-| V-8                                             | S1, S3, S5 | IC and the slice's train (T1, T2, T3)               | the S1 spec's deletion budget, rerun with each slice's added volume; a failure stops the train                                                   |
-| V-9                                             | S3         | S3 IC                                               | counts exclude trashed members                                                                                                                   |
-| V-12                                            | S2         | none                                                | tracked only                                                                                                                                     |
-| V-13, V-14                                      | G0         | T1                                                  | operator records                                                                                                                                 |
-| **V-15** (plan-level; proposed for the handoff) | S3, S5     | S3 IC and T2 (Dashboards); S5 IC and T3 (Documents) | a content write racing a move to Trash commits either before the Trash, or is refused. None commits after the Trash. Proven by two-session tests |
-| **V-16** (plan-level)                           | S5         | S5 IC                                               | a valid Document just below 2 MiB, including an escape-heavy one, passes through the real Server Action transport limit (3 MB)                   |
+| Item                                            | Where      | Blocks                                                                                 | Pass condition                                                                                                                                   |
+| ----------------------------------------------- | ---------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| V-1, V-2, V-3, V-10, V-11                       | S1         | S1 IC                                                                                  | as in AH §8 and the S1 spec                                                                                                                      |
+| V-4                                             | S1, S2, S5 | each slice's IC                                                                        | rejection of NUL and unpaired surrogates at every text boundary                                                                                  |
+| V-5                                             | S5         | S5 IC                                                                                  | Lexical round trip lossless                                                                                                                      |
+| V-6                                             | S5         | S5 IC, T1b                                                                             | the S5 spec's save-latency and write-amplification budget                                                                                        |
+| V-7                                             | S1, S5     | S1 and S5 IC                                                                           | the S1 and S5 specs' prune-latency budget                                                                                                        |
+| V-8                                             | S1, S3, S5 | IC and the slice's train (S1: T1, S5: T1b, S3: T2)                                     | the S1 spec's deletion budget, rerun with each slice's added volume; a failure stops the train                                                   |
+| V-9                                             | S3         | S3 IC                                                                                  | counts exclude trashed members                                                                                                                   |
+| V-12                                            | S2         | none                                                                                   | tracked only                                                                                                                                     |
+| V-13, V-14                                      | G0         | T1                                                                                     | operator records                                                                                                                                 |
+| **V-15** (plan-level; proposed for the handoff) | S3         | S3 IC and T2 (Dashboards and Documents; the Document part moved from S5 on 2026-12-20) | a content write racing a move to Trash commits either before the Trash, or is refused. None commits after the Trash. Proven by two-session tests |
+| **V-16** (plan-level)                           | S5         | S5 IC                                                                                  | a valid Document just below 2 MiB, including an escape-heavy one, passes through the real Server Action transport limit (3 MB)                   |
 
 **Deployment gates:** D1 (the Preview isolation mechanism), D2, D14, G0, and the trains T1, T2, T3, T3c and T4.
 
@@ -424,13 +436,14 @@ Evidence and recommendations for each gate are in the [owner decision package](2
 
 These are found gaps where a slice mechanism would otherwise fail a handoff invariant. They are for the owner and the architecture session to accept or reject. This plan applies them in its specs as plan-level requirements and does not edit the handoff.
 
-Completion claims that rely on items 1 and 3 (S3 and S5 IC for V-15; S6b RC for INV-20) wait for the owner's response. Two kinds of response are distinguished:
+Completion claims that rely on items 1 and 3 (S3 IC for V-15, for Dashboards and Documents; S6b RC for INV-20) wait for the owner's response. Two kinds of response are distinguished:
 
 - **The handoff edit is declined, but the requirement is explicitly accepted.** The slice keeps it as a plan-level requirement and records that the handoff was not amended.
 - **The requirement itself is rejected.** The plan cannot keep it, because the owner's decision governs (AH §1). The affected slice is re-specified, and its completion criteria are re-evaluated against the owner's decision.
 
-1. **Add V-15 (lifecycle and content serialization)**, blocking Slice 3 (Dashboards) and Slice 5 (Documents). It ensures INV-15 cannot be reduced to a sequential trigger test.
+1. **Add V-15 (lifecycle and content serialization)**, blocking Slice 3 for Dashboards and Documents. The Document part moved from Slice 5 with the owner's 2026-12-20 sequencing decision. It ensures INV-15 cannot be reduced to a sequential trigger test.
 2. **Clarify INV-8 against restore scope.** Either full-state restore (INV-8 literal), or "a revision is an immutable complete historical state; its content is restorable; whether metadata is restored is S7's decision". Gate G-S7m resolves it.
 3. **Strengthen INV-20.** Cleanup intent is durable before the application reports a replacement or deletion as successful. A queued entry identifies its object so precisely that it can never remove a later replacement.
 4. **State the verification-table semantics.** Work may begin. IC, merge or release cannot pass until the applicable item passes. A failure introduces remediation and possibly an owner decision.
 5. **Optional:** in D1, or in §10 operational safety, a one-line pointer to this roadmap's section 5a, without duplicating PI-1 to PI-4.
+6. **Reorder M-3 for Documents (owner decision 2026-12-20).** The owner moved Document content (S5) ahead of Archive and Trash (S3). M-3 should read: Documents (`document_contents`, `document_revisions`, `document_content_initialization`), then lifecycle, then activity, then `create_record_in_space`, then `storage_cleanup_queue`. INV-15's read-only rule for Document content is then added by S3 to a table that already exists. This item records a decision already made, so it is a text update for the handoff, not a proposal to accept or reject.
