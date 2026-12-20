@@ -9,7 +9,7 @@
 **Date:** 2026-10-30
 **Roadmap:** [database execution roadmap](../plans/2026-10-30-database-execution-roadmap.md), slice S7, release train T4
 **Contracts:** [database architecture handoff](2026-10-30-database-architecture-handoff.md) D8, D9; INV-2, INV-8 to INV-13, INV-15, INV-18; §6 (restore creates a new revision and never rewrites history)
-**Branch:** `db/s7-history-experience`, stacked on S5. Merges as (m), then (a) after T4.
+**Branch:** `db/s7-history-experience`, stacked on S3, which now carries S1 and S5 below it. Merges as (m), then (a) after T4.
 
 ## A. Identity and scope
 
@@ -38,7 +38,7 @@
 **Dependencies:**
 
 - I: S1, S3, S5.
-- R: T3 RC.
+- R: T2 RC (S1, S5 and S3 are released by then).
 - G: G-S7m before (m) merges; G-S7a before (a).
 
 ## B. Data model and persistence
