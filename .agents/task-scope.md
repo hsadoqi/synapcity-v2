@@ -9,6 +9,7 @@
 - Manifest: this file; `packages/frontend/collection/src/components/collection-index/collection-index.test.tsx`; `collection-index.tsx` beside it only if the reproduction fails. Any other path is reported first.
 - Not in scope: C4b and DEC-8; R2, Q4 and later slices; the four consolidated-audit plans.
 - Verification: Prettier and `git diff --check` on the changed paths; lint, typecheck and tests for `frontend-collection` and its direct consumers; root `pnpm verify` (with CI's non-secret placeholder Supabase variables if this worktree has no `apps/web/.env.local`), never at the same time as another root run.
+
 ## Active task: R2 · `FormDialog` honors the no-dismissal-while-saving rule (2026-11-02)
 
 - Outcome: a form dialog cannot be dismissed (Escape, outside press, close button, Cancel) and cannot submit twice while its save or delete is pending; success, failure and focus behavior stay as they are.
