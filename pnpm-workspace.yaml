@@ -19,7 +19,7 @@ packageExtensions:
       typescript: 5.9.3
 
 # Transitive security fixes. These pin patched versions of packages reached only through
-# tooling (eslint, @next/eslint-plugin-next, shadcn, vitest's browser runner, Storybook, Babel)
+# tooling (eslint, @next/eslint-plugin-next, shadcn, vitest's browser runner and jsdom, Storybook, Babel)
 # and next's own pinned postcss/sharp (and sharp's semver).
 # Drop an entry once its parent ships a patched range. Recorded in ADR-0001.
 overrides:
@@ -35,6 +35,7 @@ overrides:
   semver@>=7 <7.8.6: '^7.8.6'
   semver@>=6 <6.3.2: '^6.3.2'
   '@hono/node-server@>=2 <2.1.6': '^2.1.6'
+  parse5@>=7 <8.1.1: '^8.1.1'
   # Storybook 10's react-vite declares ^0.7.0, whose glob 13 (and minimatch 10) carry
   # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g and GHSA-c859-jr93-m5j4.
   # 0.9.1 replaces glob with tinyglobby. The plugin only runs with reactDocgen set to
