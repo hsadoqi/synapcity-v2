@@ -11,6 +11,7 @@
 - Follow-up before merge (owner request, 2026-11-12): a conflicted draft now stays on screen through background refreshes. The provider wraps the config's `onReload`; only a Reload made while the store is in conflict marks that store as given up, and only a given-up conflicted store is replaced by the next read. A reload the link widgets ask for while everything is saved does not count. Same two source and test paths as the manifest; the existing conflict tests now press Reload explicitly, and two tests are added (both fail against `6a012b3f`). The server-path e2e is still open until Docker is available.
 - Not in scope: R2, R4, the frontend census restructuring, any server or schema change.
 - Verification: Prettier and `git diff --check`; lint, typecheck and tests for `features-dashboards`, `web` and their dependents; the dashboard Storybook stories; `dashboard-edit.e2e.ts` in fixture mode; `dashboard-persistence.e2e.ts` under `pnpm test:e2e:local-session` when Docker is available; CI `verify`.
+
 ## Active task: R4 · pin toggle race, reproduce first (I2) (2026-11-02)
 
 - Outcome: two quick pin toggles on a collection index end in the second toggle's state when the first save fails and the second succeeds; the error `Alert` and sign-in link stay as they are.
