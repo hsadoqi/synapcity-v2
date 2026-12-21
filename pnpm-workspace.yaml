@@ -11,7 +11,7 @@ allowBuilds:
 # and typescript-eslint's >=4.8.4 <6.1.0 requirement. Remove each extension when its
 # tool supports the project compiler; do not widen upstream peer ranges.
 packageExtensions:
-  'eslint-plugin-storybook@10.6.3':
+  'eslint-plugin-storybook@10.6.5':
     dependencies:
       typescript: 5.9.3
   'vite-tsconfig-paths@5.1.4':
