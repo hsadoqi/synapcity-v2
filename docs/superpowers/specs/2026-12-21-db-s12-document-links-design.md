@@ -1,10 +1,10 @@
 # S12: Document Links
 
-**Status:** Proposed. Not implementation-ready until the owner settles the gates below.
+**Status:** Proposed. The owner decided section J's seven questions on 2026-12-21, each as the spec proposed. G-links-name remains before (m) merges.
 
-- **G-links-scope (owner).** The first-slice record (`docs/product/first-slice.md`, 2026-10-17) excludes "connections, references, links between Documents" and the Document contextual sidebar. The later editor direction (December 2026) includes structured reference chips that point at items, with plain hyperlinks kept separate. This spec writes the chips' derived index. Adopting it needs the owner's approval under the scope change rule (`docs/product/scope.md`) and under AGENTS.md ("selecting a relationship taxonomy"), because it introduces the first stored relationship between items.
+- **G-links-scope (owner).** The first-slice record (`docs/product/first-slice.md`, 2026-10-17) excludes "connections, references, links between Documents" and the Document contextual sidebar. The later editor direction (December 2026) includes structured reference chips that point at items, with plain hyperlinks kept separate. This spec writes the chips' derived index, the first stored relationship between items, so it needed the owner's approval under the scope change rule (`docs/product/scope.md`) and AGENTS.md ("selecting a relationship taxonomy"). **Decided 2026-12-21 (owner):** S12 proceeds as specified, after S5 and outside the first slice. The first-slice record stays as accepted.
 - **G-links-name (glossary).** `document_links`, "link" and "reference" are working labels. The glossary lists "Connection / reference" as an adopted direction with an unresolved taxonomy, and warns against collapsing participation, links, comments, annotations, containment or provenance into one edge. This slice stores exactly one of those: a reference written in a Document's content. The naming process runs before (m) merges.
-- **Sequencing (proposed default, section J question 1):** after S5, outside the first slice. Stacked on S5; (m) rides T2 with S3 and S4, so no new hosted train; (a) merges after S3(a), so the backlinks read uses the central lifecycle filter from the start.
+- **Sequencing (owner decision 2026-12-21, section J item 1):** after S5, outside the first slice. Stacked on S5; (m) rides T2 with S3 and S4, so no new hosted train; (a) merges after S3(a), so the backlinks read uses the central lifecycle filter from the start.
 - V-8 (rerun with link rows), V-17 and V-18 block S12 IC. None blocks starting the slice.
 - The Postgres design in section B ran against stand-in tables on a scratch Postgres 16 database (2026-12-21): the derivation cases, the stale-save case, the cascade cases, the delete race and the backfill rerun in section G passed there. It has not run against this repository's migrations or the local Supabase stack.
 
@@ -22,20 +22,20 @@
   - S5's `document_contents` (one row per Document, `content jsonb`, the `+1` rule, the `PT409` conflict code) and its save path;
   - S5's envelope contract `{"lexical": ...}` in `@synapcity/domain-documents` and the Lexical editor in `frontend-editor`, which rejects unknown node types at save;
   - `public.documents`, `public.dashboards` and their owner-only RLS;
-  - S3's central lifecycle filter and the trashed read-only rule for content (S3 lands before S12(a) under the default sequencing).
+  - S3's central lifecycle filter and the trashed read-only rule for content (S3 lands before S12(a) under the decided sequencing).
 - **In scope:** two migrations (the `document_links` table, and the derivation trigger with its backfill); the reference node contract; the node in `frontend-editor` with a picker to insert it; chip resolution; the backlinks read and a "Linked from" list on the Document page; fixtures; tests; documentation.
 - **Out of scope:**
   - plain hyperlinks (Lexical `LinkNode`), which are never indexed;
   - references whose source is not a Document (a Dashboard widget, a capture's provenance, a Space). ADR-0013 decision 8 and the glossary keep those as separate relationships;
   - references to a place inside a Document (block or range anchors), and storing a reference's position in its source;
   - live embeds of the target's content, link previews of external URLs, and search;
-  - the Document contextual sidebar itself. Backlinks move there when it exists (section J question 3);
+  - the Document contextual sidebar itself. Backlinks move there when it exists (section J item 3);
   - activity events or revisions for link changes.
 - **Dependencies:**
   - I: S5, F5.
   - M: after S5(m).
   - R: T2 applied before S12(a) is deployed.
-  - G: G-links-scope and G-links-name before (m) merges.
+  - G: G-links-name before (m) merges. G-links-scope was decided on 2026-12-21.
 
 ## B. Data model and persistence
 
@@ -78,7 +78,7 @@
 
 - **Source trashed:** its content is read-only (INV-15), so its rows do not change. Its rows stay, so restoring it restores its backlinks. The backlinks read hides trashed sources through the central filter.
 - **Target trashed:** rows stay, so restore brings the target back with its backlinks intact. The chip shows the target as in Trash (section F).
-- **Archived source or target:** unchanged rows. Section J question 4 covers how they show.
+- **Archived source or target:** unchanged rows. Section J item 4 covers how they show.
 - **Permanent delete of either side:** the foreign keys cascade (INV-17 extended to links). The chip stays in the source's content as written and shows as unavailable. The next save of the source skips it.
 - **Account deletion:** cascades through `owner_id` and both sides. The added row count is part of the V-8 rerun.
 
@@ -132,7 +132,7 @@ export function extractDocumentReferences(
 // existence and owner checks, which need the database
 ```
 
-- The node is inline and has no children. Its text is never stored: the chip's label comes from the target at render time (section J question 5).
+- The node is inline and has no children. Its text is never stored: the chip's label comes from the target at render time (section J item 5).
 - `parsePersistableDocument` (S5) gains the reference node in its registered node set. A malformed reference node is a validation failure at save, like any unknown or malformed node.
 - The envelope `schema_version` stays 1. A new node type is a node-set change inside the envelope, not an envelope change (S5 section I).
 - **Parity (V-17):** one set of fixture envelopes is run through `extractDocumentReferences` and through `private.document_link_targets` on the local stack (with every target present and owned). Both must return the same pairs. This is what keeps the SQL JSON path and the Lexical node's `exportJSON` from drifting apart.
@@ -140,7 +140,7 @@ export function extractDocumentReferences(
 ## D. Data access and application integration
 
 - **`server-data/src/documents/document-links/document-links.ts`** (new):
-  - `listDocumentBacklinks(client, documentId): Promise<DocumentBacklink[]>`: rows where `target_document_id = documentId`, embedding the source through `document_contents` to `documents` (`id`, `name`, `icon`) and `document_contents.updated_at`. Filtered by S3's central lifecycle module (no trashed sources). Ordered by the source's content `updated_at` descending, then name (section J question 6).
+  - `listDocumentBacklinks(client, documentId): Promise<DocumentBacklink[]>`: rows where `target_document_id = documentId`, embedding the source through `document_contents` to `documents` (`id`, `name`, `icon`) and `document_contents.updated_at`. Filtered by S3's central lifecycle module (no trashed sources). Ordered by the source's content `updated_at` descending, then name (section J item 6).
   - `resolveReferenceTargets(client, refs): Promise<Map<string, ReferenceTarget>>`: one `in` query per kind under the caller's RLS, returning name, icon and lifecycle state. A target that does not come back is `unavailable`. Resolution reads the records, not `document_links`, so chips that the index skipped (deleted, another owner, malformed) still resolve to `unavailable`.
   - The functions take plain ids and kinds, so `server-data` stays free of the document domain, the same rule as S5's content module.
 - **Server Actions:** none new for writing; links change only through S5's `saveDocumentContent`. The page loads backlinks and resolved targets on the server next to content, using S10's request-scoped `cache()`.
@@ -213,19 +213,19 @@ export function extractDocumentReferences(
 - **No per-account or per-Document quota** on link rows (AH §9 item 7). Reported, not decided; covered by the existing G-quota-T2 risk acceptance if the owner extends it.
 - **Lexical upgrades** can change node versions. The reference node's own `version` is part of the contract and of the SQL filter's expectations.
 - **Cross-slice:**
-  - S3: if S12(a) merges before S3(a), S3's filter work and grep test must include `listDocumentBacklinks`. Under the default order S12 uses the filter from the start.
+  - S3: if S12(a) merges before S3(a), S3's filter work and grep test must include `listDocumentBacklinks`. Under the decided order S12 uses the filter from the start.
   - S4's `create_document` and S5's initialization need nothing: new content holds no references.
   - S7: restore re-derives links through the trigger. No change to S7's design.
   - S10: chip resolution and backlinks use its request-scoped `cache()`.
 
-## J. Owner decisions needed
+## J. Owner decisions
 
-Each has a proposed default. The spec is written to the defaults.
+The owner decided all seven on 2026-12-21, each as proposed. The spec was already written to them; the alternatives are kept for the record.
 
-1. **When links ship.** Default: after S5 and outside the first slice, as above, so the first slice stays as accepted. Alternative: bring reference chips into the editor's first version (T1b), which changes the first-slice record and S5's scope.
-2. **Target kinds.** Default: Documents and Dashboards. Spaces are left out because a reference to a context is closer to participation than to a link. Adding one later is one forward migration.
-3. **Where backlinks show.** Default: a "Linked from" section under the Document body until the Document contextual sidebar exists, then the sidebar. Alternative: wait for the sidebar and ship chips without backlinks.
-4. **Archived and trashed items.** Default: backlinks hide trashed sources and show archived ones marked "Archived"; chips show archived and trashed targets in muted states with Open still working. Alternative: hide archived sources too.
-5. **Chip label.** Default: the target's live name, no stored snapshot, so a rename updates every chip and a deleted target shows "Unavailable item". Alternative: store the name at insert time as a fallback label, which goes stale on rename.
-6. **Backlink order.** Default: most recently edited source first, then name. Alternative: by name.
-7. **Name.** Default: keep `document_links` as the working label and run the glossary step before (m). Alternative names worth considering in that step: `document_references`, since "link" also means a plain hyperlink, which this table does not store.
+1. **When links ship.** Decided: after S5 and outside the first slice, as above, so the first slice stays as accepted. Alternative: bring reference chips into the editor's first version (T1b), which changes the first-slice record and S5's scope.
+2. **Target kinds.** Decided: Documents and Dashboards. Spaces are left out because a reference to a context is closer to participation than to a link. Adding one later is one forward migration.
+3. **Where backlinks show.** Decided: a "Linked from" section under the Document body until the Document contextual sidebar exists, then the sidebar. Alternative: wait for the sidebar and ship chips without backlinks.
+4. **Archived and trashed items.** Decided: backlinks hide trashed sources and show archived ones marked "Archived"; chips show archived and trashed targets in muted states with Open still working. Alternative: hide archived sources too.
+5. **Chip label.** Decided: the target's live name, no stored snapshot, so a rename updates every chip and a deleted target shows "Unavailable item". Alternative: store the name at insert time as a fallback label, which goes stale on rename.
+6. **Backlink order.** Decided: most recently edited source first, then name. Alternative: by name.
+7. **Name.** Decided: keep `document_links` as the working label and run the glossary step before (m). An alternative name for that step to weigh: `document_references`, since "link" also means a plain hyperlink, which this table does not store.
