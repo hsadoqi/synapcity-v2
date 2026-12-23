@@ -1,7 +1,8 @@
 const DATE_VALUE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * Reads a form's `yyyy-MM-dd` string as a local date. The calendar parts are
+ * Reads a `yyyy-MM-dd` calendar-date string (what a date input or picker
+ * holds) as a local date. The calendar parts are
  * checked rather than parsed as UTC, so the day never moves across time zones,
  * and an impossible date such as `2026-02-31` is `undefined`.
  */
@@ -20,7 +21,7 @@ export function fromDateValue(value: unknown): Date | undefined {
     : undefined;
 }
 
-/** Writes a local date as the form's `yyyy-MM-dd` string. */
+/** Writes a local date as a `yyyy-MM-dd` calendar-date string. */
 export function toDateValue(date: Date | undefined): string | undefined {
   if (!date) return undefined;
   const year = String(date.getFullYear()).padStart(4, '0');
@@ -29,13 +30,13 @@ export function toDateValue(date: Date | undefined): string | undefined {
   return `${year}-${month}-${day}`;
 }
 
-/** A date range as the form holds it: `to` is absent while only the start is picked. */
+/** A date range as a range picker holds it: `to` is absent while only the start is picked. */
 export interface DateRangeValue {
   readonly from: string;
   readonly to?: string;
 }
 
-/** Reads a form's `{ from, to }` value; anything without a valid start is `undefined`. */
+/** Reads a `{ from, to }` range value; anything without a valid start is `undefined`. */
 export function fromDateRangeValue(
   value: unknown,
 ): { from: Date; to?: Date } | undefined {
@@ -47,7 +48,7 @@ export function fromDateRangeValue(
   return end === undefined ? { from: start } : { from: start, to: end };
 }
 
-/** Writes a picked range as the form's `{ from, to }` value; no start is `undefined`. */
+/** Writes a picked range as a `{ from, to }` value; no start is `undefined`. */
 export function toDateRangeValue(
   range: { from?: Date; to?: Date } | undefined,
 ): DateRangeValue | undefined {

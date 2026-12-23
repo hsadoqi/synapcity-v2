@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 import {
@@ -36,6 +35,7 @@ import { saveDashboardComposition } from '../../server/actions/dashboard-composi
 import { fixtureComposition } from '../../lib/fixtures';
 import { serverDashboardStorage } from '../../lib/server-dashboard-storage';
 import { DASHBOARD_PANEL, WIDGETS_DESTINATION_ID } from '../dashboard-panel';
+import { LinkButton } from '@synapcity/frontend-ui/next/link-button';
 
 /**
  * Where this dashboard's composition lives: the database through Server
@@ -118,28 +118,35 @@ export function DashboardView({
   composition,
   revision,
   items,
+  unavailableKinds = [],
+  unloadedKinds = [],
   persistence,
 }: {
   dashboard: BaseRecord;
   composition: DashboardComposition | null;
   revision: number;
   items: readonly DashboardLinkItem[];
+  /** Kinds of record that could not be read; their link widgets show a failure. */
+  unavailableKinds?: readonly DashboardLinkItem['kind'][];
+  /** Kinds of record not read yet; widgets that need them load after the next save. */
+  unloadedKinds?: readonly DashboardLinkItem['kind'][];
   persistence: DashboardPersistence;
 }) {
   const router = useRouter();
   const ownerId = dashboard.ownerId;
+  // One object for the life of the page: the server adapter holds no page
+  // data, so a refresh's new composition object never makes a new storage
+  // (which would replace the store with an edit still waiting to be saved).
   const storage = useMemo(
     () =>
       persistence === 'server'
-        ? serverDashboardStorage({
-            composition,
-            revision,
-            save: saveDashboardComposition,
-          })
+        ? serverDashboardStorage({ save: saveDashboardComposition })
         : withFixtureSeeds(browserDashboardStorage({ ownerId })),
-    [persistence, composition, revision, ownerId],
+    [persistence, ownerId],
   );
-  // Stable between renders: a different snapshot replaces the store.
+  // The provider compares its revision, not its identity: a refresh with the
+  // same revision keeps the store, and a newer one replaces it once nothing
+  // is waiting to be saved.
   const snapshot = useMemo<DashboardSnapshot | undefined>(
     () =>
       persistence === 'server'
@@ -155,9 +162,11 @@ export function DashboardView({
       storage={storage}
       snapshot={snapshot}
       items={items}
+      unavailableKinds={unavailableKinds}
+      unloadedKinds={unloadedKinds}
       widgetTypes={LINK_WIDGET_TYPES}
       persistsStatus={false}
-      LinkComponent={Link}
+      LinkComponent={LinkButton}
       onReload={() => router.refresh()}
       fallback={
         <PlainFrame dashboard={dashboard}>

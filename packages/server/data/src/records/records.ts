@@ -1,4 +1,8 @@
-import type { BaseRecord, OwnedRecordSummary } from '@synapcity/domain-records';
+import {
+  type BaseRecord,
+  type BaseRecordCreate,
+  type RecordKind,
+} from '@synapcity/domain-records';
 import {
   toProviderFailure,
   type ProviderFailure,
@@ -9,17 +13,33 @@ import { z } from 'zod';
 import { COLUMNS, countOf, recordFromRow, type OwnedRow } from '../owned-row';
 import { readError } from '../read-error';
 
-/** The record tables beside Spaces (ADR-0013): one table per kind. */
-export type RecordKind = 'documents' | 'dashboards';
+/** The table each persisted record kind (`RECORD_KINDS`) lives in (ADR-0012, ADR-0013). */
+export const RECORD_TABLES = {
+  space: 'spaces',
+  document: 'documents',
+  dashboard: 'dashboards',
+} as const satisfies Record<RecordKind, string>;
+
+/** A table that holds one kind of persisted record. */
+export type RecordTable = (typeof RECORD_TABLES)[RecordKind];
+
+/** The record tables that take part in Spaces (ADR-0013): every one but `spaces`. */
+export type ParticipantTable = Exclude<RecordTable, 'spaces'>;
+
+/** A document or dashboard index row with its contextual participation count. */
+export type RecordSummary = BaseRecord & { spacesTotal: number };
+
+const persistedRecordIdSchema = z.uuid();
 
 /** What pinning reports: the database-stamped time, or the failure by code and status. */
 export type PinnedOutcome =
-  { ok: true; pinnedAt: string | null } | { ok: false; error: ProviderFailure };
+  | { ok: true; pinnedAt: string | null }
+  | { ok: false; failure: ProviderFailure };
 
 /** The kind's rows with the count of Spaces each takes part in. */
 async function summaryRows(
   client: SupabaseServerClient,
-  kind: RecordKind,
+  kind: ParticipantTable,
 ): Promise<{ row: OwnedRow; spaces: { count: number }[] }[]> {
   // One literal query per kind, so each select is checked against the schema.
   if (kind === 'documents') {
@@ -44,8 +64,8 @@ async function summaryRows(
  */
 export async function listRecordSummaries(
   client: SupabaseServerClient,
-  kind: RecordKind,
-): Promise<OwnedRecordSummary[]> {
+  kind: ParticipantTable,
+): Promise<RecordSummary[]> {
   const rows = await summaryRows(client, kind);
   return rows.map(({ row, spaces }) => ({
     ...recordFromRow(row),
@@ -53,8 +73,33 @@ export async function listRecordSummaries(
   }));
 }
 
+/**
+ * At most `limit` of the signed-in owner's records of one kind, in the order
+ * the sidebar lists them: pinned first (most recently pinned on top), then the
+ * most recently changed, then the newest, then by id so equal rows always come
+ * back the same way. Only the record's own columns are read, no participation
+ * counts. Row-level security scopes the query to the session.
+ */
+export async function listLatestRecords(
+  client: SupabaseServerClient,
+  kind: ParticipantTable,
+  limit: number,
+): Promise<BaseRecord[]> {
+  const { data, error } = await client
+    .from(kind)
+    .select(COLUMNS)
+    .order('pinned_at', { ascending: false, nullsFirst: false })
+    .order('updated_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(limit);
+
+  if (error) throw readError(kind, error);
+  return (data satisfies OwnedRow[]).map(recordFromRow);
+}
+
 /** Singular names for read errors. */
-const SINGULAR: Record<RecordKind, string> = {
+const SINGULAR: Record<ParticipantTable, RecordKind> = {
   documents: 'document',
   dashboards: 'dashboard',
 };
@@ -66,11 +111,11 @@ const SINGULAR: Record<RecordKind, string> = {
  */
 export async function findRecord(
   client: SupabaseServerClient,
-  kind: RecordKind,
+  kind: ParticipantTable,
   id: string,
 ): Promise<BaseRecord | null> {
   // A malformed id cannot match a uuid column; PostgREST would error instead.
-  if (!z.uuid().safeParse(id).success) return null;
+  if (!persistedRecordIdSchema.safeParse(id).success) return null;
 
   const { data, error } = await client
     .from(kind)
@@ -90,7 +135,7 @@ export async function findRecord(
  */
 export async function setRecordPinned(
   client: SupabaseServerClient,
-  table: 'spaces' | RecordKind,
+  table: RecordTable,
   id: string,
   pinned: boolean,
 ): Promise<PinnedOutcome> {
@@ -101,8 +146,8 @@ export async function setRecordPinned(
     .eq('id', id)
     .select('pinned_at');
 
-  if (error) return { ok: false, error: toProviderFailure(error) };
-  if (!data.length) return { ok: false, error: { code: 'row_not_written' } };
+  if (error) return { ok: false, failure: toProviderFailure(error) };
+  if (!data.length) return { ok: false, failure: { code: 'row_not_written' } };
   return { ok: true, pinnedAt: data[0]?.pinned_at ?? null };
 }
 
@@ -113,26 +158,37 @@ export async function setRecordPinned(
  * not proof either way: the row may exist.
  */
 export type CreatedOutcome =
-  { ok: true; id: string } | { ok: false; error: ProviderFailure };
+  { ok: true; id: string } | { ok: false; failure: ProviderFailure };
 
 /**
- * Creates one of the caller's Spaces, documents or dashboards with only its
- * name; every other column has a default. The owner is not passed: the column
- * defaults to the session's user, and row-level security refuses any other.
+ * Creates one of the caller's Spaces, documents or dashboards from a parsed
+ * create input (`baseRecordCreateSchema`). Fields the input leaves out (icon,
+ * tags, description), the id, the owner and the times come from the column
+ * defaults: the owner is the session's user, and row-level security refuses
+ * any other.
  */
 export async function createRecord(
   client: SupabaseServerClient,
-  table: 'spaces' | RecordKind,
-  input: { name: string },
+  table: RecordTable,
+  input: BaseRecordCreate,
 ): Promise<CreatedOutcome> {
+  // Each column named, so a field added to the create contract cannot reach
+  // the insert unmapped. An omitted field stays undefined and is left out of
+  // the request, so the column default applies.
+  const row = {
+    name: input.name,
+    description: input.description,
+    icon: input.icon,
+    tags: input.tags,
+  } satisfies Record<keyof BaseRecordCreate, unknown>;
   const { data, error, status } = await client
     .from(table)
-    .insert({ name: input.name })
+    .insert(row)
     .select('id')
     .single();
 
   if (error)
-    return { ok: false, error: toProviderFailure({ ...error, status }) };
+    return { ok: false, failure: toProviderFailure({ ...error, status }) };
   return { ok: true, id: data.id };
 }
 
@@ -147,10 +203,10 @@ const VIEW_THROTTLE_MS = 60_000;
  */
 export async function recordRecordView(
   client: SupabaseServerClient,
-  table: 'spaces' | RecordKind,
+  table: RecordTable,
   id: string,
   now: Date,
-): Promise<{ ok: true } | { ok: false; error: ProviderFailure }> {
+): Promise<{ ok: true } | { ok: false; failure: ProviderFailure }> {
   const cutoff = new Date(now.getTime() - VIEW_THROTTLE_MS).toISOString();
   const { error } = await client
     .from(table)
@@ -158,5 +214,7 @@ export async function recordRecordView(
     .eq('id', id)
     .or(`last_viewed_at.is.null,last_viewed_at.lt.${cutoff}`);
 
-  return error ? { ok: false, error: toProviderFailure(error) } : { ok: true };
+  return error
+    ? { ok: false, failure: toProviderFailure(error) }
+    : { ok: true };
 }

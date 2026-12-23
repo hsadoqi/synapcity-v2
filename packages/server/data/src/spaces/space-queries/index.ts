@@ -1,1 +1,14 @@
-export { findSpace, listSpaces, listSpaceSummaries } from './space-queries';
+export {
+  findSpace,
+  listSpaces,
+  listSpaceSummaries,
+  getSpaceRelations,
+  listLatestSpaces,
+  listSpaceNavItems,
+  listSpacesWithRelations,
+  type SpaceDashboardLink,
+  type SpaceDocumentLink,
+  type SpaceNavItem,
+  type SpaceRelationsResult,
+  type SpaceRelationType,
+} from './space-queries';

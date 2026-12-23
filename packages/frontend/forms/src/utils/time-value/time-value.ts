@@ -1,8 +1,8 @@
 const TIME_VALUE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 
 /**
- * A time of day as a form holds it: 24-hour `HH:mm`, or `HH:mm:ss` when the
- * field steps in seconds. Nothing chosen is `''`.
+ * A time of day as a time input holds it: 24-hour `HH:mm`, or `HH:mm:ss` when
+ * the input steps in seconds. Stricter than `timeOfDaySchema`: no fraction. Nothing chosen is `''`.
  */
 export function isTimeValue(value: unknown): value is string {
   return typeof value === 'string' && TIME_VALUE.test(value);
@@ -20,7 +20,7 @@ export function timeToSeconds(value: unknown): number | undefined {
   return (hours ?? 0) * 3600 + (minutes ?? 0) * 60 + (seconds ?? 0);
 }
 
-/** Whether the field shows seconds: a step of less than a minute asks for them. */
+/** Whether a time input shows seconds: a step of less than a minute asks for them. */
 export function stepShowsSeconds(step: number | undefined): boolean {
   return step !== undefined && step < 60;
 }

@@ -11,7 +11,7 @@ allowBuilds:
 # and typescript-eslint's >=4.8.4 <6.1.0 requirement. Remove each extension when its
 # tool supports the project compiler; do not widen upstream peer ranges.
 packageExtensions:
-  'eslint-plugin-storybook@10.6.3':
+  'eslint-plugin-storybook@10.6.5':
     dependencies:
       typescript: 5.9.3
   'vite-tsconfig-paths@5.1.4':
@@ -19,7 +19,8 @@ packageExtensions:
       typescript: 5.9.3
 
 # Transitive security fixes. These pin patched versions of packages reached only through
-# tooling (eslint, @next/eslint-plugin-next, shadcn) and next's own pinned postcss/sharp.
+# tooling (eslint, @next/eslint-plugin-next, shadcn, vitest's browser runner and jsdom, Storybook, Babel)
+# and next's own pinned postcss/sharp (and sharp's semver).
 # Drop an entry once its parent ships a patched range. Recorded in ADR-0001.
 overrides:
   flatted: '^3.4.4'
@@ -30,6 +31,16 @@ overrides:
   sharp@<0.35.5: '^0.35.5'
   qs@>=6.7.0 <6.16.1: '^6.16.1'
   systeminformation@<5.33.16: '^5.33.16'
+  ws@>=8 <8.23.0: '^8.23.0'
+  semver@>=7 <7.8.6: '^7.8.6'
+  semver@>=6 <6.3.2: '^6.3.2'
+  '@hono/node-server@>=2 <2.1.6': '^2.1.6'
+  parse5@>=7 <8.1.1: '^8.1.1'
+  # Storybook 10's react-vite declares ^0.7.0, whose glob 13 (and minimatch 10) carry
+  # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g and GHSA-c859-jr93-m5j4.
+  # 0.9.1 replaces glob with tinyglobby. The plugin only runs with reactDocgen set to
+  # 'react-docgen-typescript', which this repository does not use. Drop with Storybook 11.
+  '@joshwooding/vite-plugin-react-docgen-typescript@<0.9.1': '0.9.1'
 
 # No patched release of braces exists (latest 3.0.3 is affected). It is reached only through
 # dev-time glob tooling (eslint-plugin-next's fast-glob, the shadcn CLI), never shipped to users.
@@ -51,3 +62,4 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-arm64-msvc@16.4.3'
   - '@next/swc-win32-x64-msvc@16.4.3'
   - next@16.4.3
+  - lucide@1.65.0

@@ -78,11 +78,19 @@ type DashboardState = {
   readOnly: boolean;
   /** The widget selected for keyboard move or resize. View state, not saved. */
   selectedWidgetId: string | null;
+  /** Widget whose settings popover is open. View state survives responsive grid remounts. */
+  openWidgetSettingsId: string | null;
   saveStatus: SaveStatus;
   /** Why the save failed, when the host said. */
   saveMessage: string | null;
   /** Bumped by Retry; the save scheduler watches it. */
   saveRequests: number;
+  /**
+   * The stored revision the composition was read or last saved at: the base
+   * of the next save. The save scheduler moves it on each confirmed save; a
+   * host's snapshot is newer than this store only when its revision is higher.
+   */
+  savedRevision: number;
   /** What a screen reader hears after a move, resize, reorder, add or remove. */
   announcement: string;
   /** Set by a removal and cleared by the next change or by Undo. */
@@ -98,6 +106,7 @@ type DashboardActions = {
   chooseBreakpoint(bp: Breakpoint): void;
   toggleEditMode(): void;
   selectWidget(id: string | null): void;
+  setOpenWidgetSettings(id: string | null): void;
   nudgeWidget(id: string, delta: LayoutDelta): void;
   addWidget(type: WidgetType): void;
   updateWidget(id: string, patch: WidgetPatch): void;
@@ -113,6 +122,8 @@ type DashboardActions = {
   setSaveStatus(status: SaveStatus, message?: string | null): void;
   /** Asks the save scheduler to save again now (Retry). */
   requestSave(): void;
+  /** The save scheduler records the revision a save was confirmed at. */
+  setSavedRevision(revision: number): void;
   applyLayoutChange(bp: Breakpoint, items: LayoutItem[]): void;
   updateSettings(patch: Partial<DashboardSettings>): void;
   toggleTask(taskId: string): void;
@@ -139,6 +150,8 @@ export type DashboardStoreInit = {
   readOnly?: boolean;
   /** Start in edit mode (a replacement store keeps the person's mode). Ignored when read-only. @default false */
   editMode?: boolean;
+  /** The stored revision `composition` was read at. @default 0 */
+  revision?: number;
 };
 
 /**
@@ -155,6 +168,7 @@ export function createDashboardStore({
   now = Date.now,
   readOnly = false,
   editMode = false,
+  revision = 0,
 }: DashboardStoreInit): StoreApi<DashboardStore> {
   return createStore<DashboardStore>()((set, get) => {
     const context = (): RecordContext => ({ ownerId, now: now() });
@@ -189,9 +203,11 @@ export function createDashboardStore({
       editMode: editMode && !readOnly,
       readOnly,
       selectedWidgetId: null,
+      openWidgetSettingsId: null,
       saveStatus: 'saved',
       saveMessage: null,
       saveRequests: 0,
+      savedRevision: revision,
       announcement: '',
       removed: null,
       breakpointLocked,
@@ -201,9 +217,14 @@ export function createDashboardStore({
       chooseBreakpoint: (bp) => set({ breakpoint: bp, breakpointLocked: true }),
       toggleEditMode: () => {
         if (readOnly) return;
-        set((s) => ({ editMode: !s.editMode, selectedWidgetId: null }));
+        set((s) => ({
+          editMode: !s.editMode,
+          selectedWidgetId: null,
+          openWidgetSettingsId: null,
+        }));
       },
       selectWidget: (id) => set({ selectedWidgetId: id }),
+      setOpenWidgetSettings: (id) => set({ openWidgetSettingsId: id }),
       nudgeWidget: (id, delta) =>
         compose(
           (c) => {
@@ -278,6 +299,9 @@ export function createDashboardStore({
           }),
         );
         if (get().selectedWidgetId === id) set({ selectedWidgetId: null });
+        if (get().openWidgetSettingsId === id) {
+          set({ openWidgetSettingsId: null });
+        }
       },
       undoRemove: () => {
         const { removed } = get();
@@ -328,6 +352,9 @@ export function createDashboardStore({
         set({ saveStatus: status, saveMessage: message });
       },
       requestSave: () => set((s) => ({ saveRequests: s.saveRequests + 1 })),
+      setSavedRevision: (next) => {
+        if (get().savedRevision !== next) set({ savedRevision: next });
+      },
       // The grid reports a layout right after any widget set change (it
       // compacts); that must not take Undo away.
       applyLayoutChange: (bp, items) =>

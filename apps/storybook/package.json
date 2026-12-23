@@ -15,7 +15,7 @@
     "@synapcity/frontend-fonts": "workspace:*",
     "@synapcity/frontend-preferences": "workspace:*",
     "@synapcity/frontend-ui": "workspace:*",
-    "next": "16.4.3",
+    "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -36,11 +36,11 @@
     "@types/react-dom": "19.3.0",
     "@vitest/browser-playwright": "^5.0.5",
     "@vitest/coverage-v8": "^5.0.5",
-    "eslint": "10.13.0",
-    "playwright": "1.64.1",
+    "eslint": "10.17.0",
+    "playwright": "1.66.1",
     "storybook": "10.6.3",
     "tailwindcss": "^4",
-    "vite": "8.3.4",
+    "vite": "8.3.7",
     "vitest": "^5.0.5"
   },
   "peerDependencies": {

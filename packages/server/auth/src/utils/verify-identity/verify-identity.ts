@@ -1,11 +1,11 @@
-import type { IdentityResult } from '@synapcity/domain-identity/types';
+import type { IdentityResult } from '@synapcity/domain-identity';
 
 import type {
   IdentityProvider,
   IdentityVerification,
   ProviderFailure,
   ProviderOutcome,
-} from '../../identity-provider';
+} from '../../types';
 
 const SIGNED_OUT: IdentityResult = { status: 'signed-out' };
 

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./claims": "./src/claims/index.ts"
   },
   "scripts": {
     "lint": "eslint . --cache --cache-strategy content --max-warnings 0",
@@ -14,7 +15,7 @@
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.117.3",
+    "@supabase/supabase-js": "2.118.0",
     "@synapcity/domain-identity": "workspace:*",
     "@synapcity/server-auth": "workspace:*",
     "server-only": "0.0.1"
@@ -24,7 +25,7 @@
     "@synapcity/dev-typescript-config": "workspace:*",
     "@synapcity/dev-vitest-config": "workspace:*",
     "@vitest/coverage-v8": "5.0.5",
-    "eslint": "10.13.0",
+    "eslint": "10.17.0",
     "typescript": "7.0.2",
     "vitest": "5.0.5"
   }

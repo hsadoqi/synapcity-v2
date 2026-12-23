@@ -25,6 +25,6 @@ export function recordSpaceView(
   client: SupabaseServerClient,
   spaceId: string,
   now: Date,
-): Promise<{ ok: true } | { ok: false; error: ProviderFailure }> {
+): Promise<{ ok: true } | { ok: false; failure: ProviderFailure }> {
   return recordRecordView(client, 'spaces', spaceId, now);
 }

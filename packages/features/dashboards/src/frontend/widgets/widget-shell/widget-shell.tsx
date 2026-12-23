@@ -10,8 +10,8 @@ import {
   ActionsToolbar,
   type ToolbarAction,
   type ToolbarSettings,
-} from '@synapcity/frontend-ui/blocks/actions-toolbar';
-import { SettingsView } from '@synapcity/frontend-ui/blocks/settings-view';
+} from '@synapcity/frontend-blocks';
+import { SettingsView } from '@synapcity/frontend-blocks';
 import { Button } from '@synapcity/frontend-ui/core/button';
 import {
   Popover,
@@ -30,7 +30,7 @@ import {
   PinOffIcon,
   Settings2Icon,
 } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 
 /**
  * What the widget's content offers the shell's toolbar: its own actions and
@@ -92,6 +92,18 @@ function WidgetTitle({
   onRename: (title: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  /*
+   * Set when the keyboard ends a rename. The input unmounts with focus in it,
+   * so the rename button takes focus back when it mounts again. A rename ended
+   * by blur leaves focus where it went.
+   */
+  const returnFocus = useRef(false);
+  const renameButtonRef = useCallback((button: HTMLButtonElement | null) => {
+    if (button && returnFocus.current) {
+      returnFocus.current = false;
+      button.focus();
+    }
+  }, []);
   // In edit mode the title always shows, so its rename button is never focusable but invisible.
   const heading = cn(
     'm-0 truncate text-base font-semibold text-foreground',
@@ -114,8 +126,20 @@ function WidgetTitle({
           onChange={(event) => setDraft(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') commit();
-            if (event.key === 'Escape') setDraft(null);
+            // Enter also confirms an IME composition; that is not a rename.
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              returnFocus.current = true;
+              commit();
+            }
+            if (event.key === 'Escape') {
+              // Consumed: shell shortcuts check defaultPrevented, and an
+              // enclosing Base UI overlay would otherwise close on it too.
+              event.preventDefault();
+              event.stopPropagation();
+              returnFocus.current = true;
+              setDraft(null);
+            }
           }}
           className="w-full border-0 bg-transparent p-0 text-base font-semibold text-foreground outline-none"
         />
@@ -127,6 +151,7 @@ function WidgetTitle({
     <h2 id={id} className={heading}>
       {editMode ? (
         <button
+          ref={renameButtonRef}
           type="button"
           aria-label={`Rename ${title}`}
           onClick={() => setDraft(title)}
@@ -144,18 +169,37 @@ function WidgetTitle({
 function WidgetSettings({
   widget,
   actions,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   widget: Widget;
   actions: WidgetShellActions;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const changeOpen = onOpenChange ?? setLocalOpen;
+  const triggerId = `widget-settings-${widget.id}`;
   const run = (fn: () => void) => () => {
-    setOpen(false);
+    changeOpen(false);
     fn();
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      triggerId={controlledOpen === undefined ? undefined : triggerId}
+      onOpenChange={(next, details) => {
+        const triggerWasReplaced =
+          controlledOpen !== undefined &&
+          !next &&
+          (details.reason === 'none' || details.reason === 'focus-out') &&
+          !details.trigger?.isConnected;
+        if (!triggerWasReplaced) changeOpen(next);
+      }}
+    >
       <PopoverTrigger
+        id={triggerId}
         render={
           <Button
             variant="ghost"
@@ -240,6 +284,8 @@ export function WidgetShell({
   editMode,
   actions,
   toolbar,
+  settingsOpen,
+  onSettingsOpenChange,
   children,
 }: {
   widget: Widget;
@@ -248,6 +294,9 @@ export function WidgetShell({
   actions: WidgetShellActions;
   /** The content's actions and settings, shown in the header. Optional. */
   toolbar?: WidgetShellToolbar;
+  /** Controlled by a stable host when settings must survive a responsive remount. */
+  settingsOpen?: boolean;
+  onSettingsOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -348,7 +397,14 @@ export function WidgetShell({
         >
           <CollapseIcon />
         </Button>
-        {editMode && <WidgetSettings widget={widget} actions={actions} />}
+        {editMode && (
+          <WidgetSettings
+            widget={widget}
+            actions={actions}
+            open={settingsOpen}
+            onOpenChange={onSettingsOpenChange}
+          />
+        )}
       </header>
       {!widget.collapsed && showingSettings && toolbar?.settings && (
         <div className="flex min-h-0 flex-1 flex-col border-t border-divider px-3.5 py-3">

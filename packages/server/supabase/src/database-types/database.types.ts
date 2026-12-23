@@ -47,6 +47,69 @@ export type Database = {
           },
         ];
       };
+      dashboard_revisions: {
+        Row: {
+          composition: NonNullable<Json>;
+          content_bytes: number;
+          content_hash: string;
+          created_at: string;
+          created_by: string | null;
+          dashboard_id: string;
+          description: string | null;
+          icon: string;
+          id: string;
+          name: string;
+          owner_id: string;
+          schema_version: number;
+          sequence: number;
+          source: string;
+          tags: string[];
+        };
+        ComputedFields: never;
+        Insert: {
+          composition: NonNullable<Json>;
+          content_bytes: number;
+          content_hash: string;
+          created_at?: string;
+          created_by?: string | null;
+          dashboard_id: string;
+          description?: string | null;
+          icon: string;
+          id?: string;
+          name: string;
+          owner_id: string;
+          schema_version: number;
+          sequence: number;
+          source: string;
+          tags: string[];
+        };
+        Update: {
+          composition?: NonNullable<Json>;
+          content_bytes?: number;
+          content_hash?: string;
+          created_at?: string;
+          created_by?: string | null;
+          dashboard_id?: string;
+          description?: string | null;
+          icon?: string;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          schema_version?: number;
+          sequence?: number;
+          source?: string;
+          tags?: string[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dashboard_revisions_dashboard_id_fkey';
+            columns: ['dashboard_id'];
+            isOneToOne: false;
+            referencedRelation: 'dashboards';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       dashboards: {
         Row: {
           created_at: string;
@@ -129,25 +192,43 @@ export type Database = {
       };
       profiles: {
         Row: {
+          account_deletion_started_at: string | null;
           avatar_url: string | null;
+          bio: string | null;
           created_at: string;
           display_name: string | null;
+          first_name: string | null;
           id: string;
+          last_name: string | null;
+          profile_completed_at: string | null;
+          profile_setup_skipped_at: string | null;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          account_deletion_started_at?: string | null;
           avatar_url?: string | null;
+          bio?: string | null;
           created_at?: string;
           display_name?: string | null;
+          first_name?: string | null;
           id: string;
+          last_name?: string | null;
+          profile_completed_at?: string | null;
+          profile_setup_skipped_at?: string | null;
           updated_at?: string;
         };
         Update: {
+          account_deletion_started_at?: string | null;
           avatar_url?: string | null;
+          bio?: string | null;
           created_at?: string;
           display_name?: string | null;
+          first_name?: string | null;
           id?: string;
+          last_name?: string | null;
+          profile_completed_at?: string | null;
+          profile_setup_skipped_at?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -312,6 +393,7 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      resource_tags_valid: { Args: { p_tags: string[] }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;

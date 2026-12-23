@@ -2,12 +2,12 @@
 
 // TODO: Can we make this more generic/reusable so it can be used for contexts/use cases beyond deleting account like deleting a space/document/dashboard/widget(future)?
 import { useActionState, useId } from 'react';
-import Link from 'next/link';
 import { Button, buttonVariants } from '@synapcity/frontend-ui/core/button';
 
 import type { DeleteAccountState } from '../../../../contracts';
 import { FormMessage } from '@synapcity/frontend-forms';
 import { AuthShell } from '../../../components/auth-shell';
+import { LinkButton } from '@synapcity/frontend-ui/next/link-button';
 
 const initialState: DeleteAccountState = {};
 
@@ -50,23 +50,36 @@ export function DeleteAccountCard({
           signed out everywhere.
         </p>
         <FormMessage id={messageId} state={{ error: state.error }} />
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="submit"
-            variant="destructive"
-            size="lg"
-            disabled={deleting}
-            aria-busy={deleting}
-          >
-            {deleting ? 'Deleting…' : 'Permanently delete my account'}
-          </Button>
-          <Link
-            href={settingsHref}
-            className={buttonVariants({ variant: 'outline', size: 'lg' })}
-          >
-            Keep my account
-          </Link>
-        </div>
+        {state.linkRequired ? (
+          // This link can no longer delete anything, so pressing the button
+          // again would only fail again: the way forward is a new link.
+          <div className="flex flex-wrap gap-2">
+            <LinkButton
+              href={settingsHref}
+              className={buttonVariants({ size: 'lg' })}
+            >
+              Get a new link in settings
+            </LinkButton>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              variant="destructive"
+              size="lg"
+              disabled={deleting}
+              aria-busy={deleting}
+            >
+              {deleting ? 'Deleting…' : 'Permanently delete my account'}
+            </Button>
+            <LinkButton
+              href={settingsHref}
+              className={buttonVariants({ variant: 'outline', size: 'lg' })}
+            >
+              Keep my account
+            </LinkButton>
+          </div>
+        )}
       </form>
     </AuthShell>
   );
