@@ -4,6 +4,7 @@
     "apps/web/src/lib/**/*",
     "tsconfig.json",
     "packages/dev/**/*",
+    "prototypes/**/*",
     "docs/engineering/verification-records/**/*"
   ],
   "ignoreIssues": {
