@@ -97,7 +97,11 @@ const SidebarItem = ({ item }: { item: RootSidebarItem }) => {
           isActive={item.isActive}
           tooltip={item.title}
           render={(props) => (
-            <ShellLink href={item.href ?? '#'} {...props}>
+            <ShellLink
+              href={item.href ?? '#'}
+              aria-current={item.isActive ? 'page' : undefined}
+              {...props}
+            >
               {body}
             </ShellLink>
           )}
