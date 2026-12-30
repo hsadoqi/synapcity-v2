@@ -1,8 +1,12 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
-import { BreadcrumbProvider, CommandPalette } from '@synapcity/frontend-shells';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  BreadcrumbProvider,
+  CommandPalette,
+  type RootBreadcrumb,
+} from '@synapcity/frontend-shells';
 
 import { appPaletteGroups, appSidebar } from '../app-sidebar';
 import type { CollectionKind } from '../collections';
@@ -38,40 +42,42 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const [creating, setCreating] = useState<CollectionKind | null>(null);
   // The control that asked to create, so closing the dialog can return focus
   // to it; read in the event handler, before the dialog takes focus.
   const [createOpener, setCreateOpener] = useState<HTMLElement | null>(null);
-  const startCreating = (kind: CollectionKind) => {
+  // The palette's dialog unmounts when closed, so its search text starts empty
+  // on every open without the shell holding it. Holding it here re-rendered the
+  // whole shell, and rebuilt the sidebar, on every keystroke.
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const startCreating = useCallback((kind: CollectionKind) => {
     setCreateOpener(
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null,
     );
     setCreating(kind);
-  };
-
-  const openPalette = () => {
-    setSearch('');
-    setPaletteOpen(true);
-  };
+  }, []);
+  const paletteGroups = useMemo(
+    () => (userId ? appPaletteGroups(userId, records, startCreating) : []),
+    [userId, records, startCreating],
+  );
+  const buildSidebar = useCallback(
+    (trail: RootBreadcrumb[]) =>
+      appSidebar(userId!, trail, pathname, {
+        records,
+        onOpenPalette: openPalette,
+        onCreate: startCreating,
+        footer: sidebarFooter,
+      }),
+    [userId, pathname, records, openPalette, startCreating, sidebarFooter],
+  );
 
   return (
     <BreadcrumbProvider
       account={userId ? accountLinksFor(userId) : null}
       headerActions={headerActions}
-      sidebar={
-        userId
-          ? (trail) =>
-              appSidebar(userId, trail, pathname, {
-                records,
-                onOpenPalette: openPalette,
-                onCreate: startCreating,
-                footer: sidebarFooter,
-              })
-          : undefined
-      }
+      sidebar={userId ? buildSidebar : undefined}
     >
       <QuickCreateProvider value={startCreating}>
         {children}
@@ -81,10 +87,8 @@ export function AppShell({
           <CommandPalette
             open={paletteOpen}
             onOpenChange={setPaletteOpen}
-            groups={appPaletteGroups(userId, records, startCreating)}
+            groups={paletteGroups}
             onNavigate={(href) => router.push(href)}
-            search={search}
-            onSearchChange={setSearch}
           />
           <QuickCreateDialog
             kind={creating}

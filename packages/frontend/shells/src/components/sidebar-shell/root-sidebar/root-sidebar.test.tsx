@@ -42,6 +42,28 @@ describe('RootSidebar', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('marks only the current page with aria-current', () => {
+    renderSidebar({
+      groups: [
+        {
+          items: [
+            { title: 'Home', href: '/u/home', isActive: true },
+            { title: 'Settings', href: '/u/settings' },
+          ],
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      screen
+        .getByRole('link', { name: 'Settings' })
+        .getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
   it('shows the header it is given', () => {
     renderSidebar({ header: <p>Context and search</p> });
     const header = document.querySelector('[data-slot="sidebar-header"]')!;
